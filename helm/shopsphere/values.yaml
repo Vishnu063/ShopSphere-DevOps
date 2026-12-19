@@ -1,0 +1,33 @@
+frontend:
+  replicas: 2
+  image:
+    repository: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-frontend
+    tag: v2
+  port: 80
+
+backend:
+  image:
+    repository: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-backend
+    tag: v1
+  port: 8000
+
+postgres:
+  image: postgres:16-alpine
+  database: shop
+  port: 5432
+  storage: 2Gi
+  existingSecret: postgres-secret
+  existingClaim: postgres-pvc
+
+imagePullSecret: ecr-secret
+
+ingress:
+  enabled: true
+  host: shopsphere.test
+  className: traefik
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPU: 50
