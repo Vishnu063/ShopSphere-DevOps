@@ -27,7 +27,7 @@ function Shop(){
   }
   return <>
     <header><strong>◉ ShopSphere</strong><small>DEMO STORE / AUDIO</small></header>
-    <h1>Find your sound.</h1>
+    <h1>Welcome to ShopSphere 2.0</h1>
     <section>{products.map(p=><article key={p.id}>
       <svg viewBox="0 0 100 100"><path d={icons[p.id-1]} fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round"/></svg>
       <h3>{p.name}</h3><p>₹{p.price.toLocaleString('en-IN')}</p>

@@ -21,7 +21,7 @@ spec:
 
       containers:
         - name: frontend
-          image: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-frontend:v1
+          image: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-frontend:v2
 
           ports:
             - containerPort: 80
