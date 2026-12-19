@@ -1,0 +1,112 @@
+# ShopSphere operations
+
+Run commands from the repository root. This branch changes files only. The working environment uses K3s, namespace shopsphere, frontend v2, backend v1 and local PostgreSQL. Keep the demo private. The order API has no user authentication.
+
+## 1. Preview changes
+
+Use a clean checkout. Install Helm 4, Terraform 1.6+ and Python 3 with PyYAML. The script downloads the AWS provider and validates configuration without AWS credentials or applying infrastructure.
+
+```bash
+bash ops/check.sh
+kubectl config current-context
+kubectl -n shopsphere get deploy,sts,svc,hpa,ingress,pvc
+kubectl -n shopsphere get secret ecr-secret postgres-secret
+helm list -n shopsphere
+helm template shopsphere helm/shopsphere -n shopsphere | kubectl diff -n shopsphere -f -
+```
+
+Diff exit 1 means changes. Higher values indicate an error. Review all ten objects. Check selectors, image versions and the bound postgres-pvc. The chart references existing Secrets and PVC. Never commit their contents. The config checksum annotations roll application Pods when their ConfigMaps change. Check that ECR credentials are current before any rollout.
+
+## 2. Choose one owner
+
+Existing kubectl resources can conflict with a first Helm install. Do not delete the namespace, database or PVC. Save a private backup first, test restoring it separately and check that no other release owns these names.
+
+```bash
+umask 077
+backup=$(mktemp "$HOME/shopsphere-XXXXXXXX.dump")
+kubectl -n shopsphere exec postgres-0 -- pg_dump -U postgres -d shop -Fc > "$backup"
+pg_restore --list "$backup" | head
+```
+
+Use a PostgreSQL 16 or newer client. Keep a protected copy off the instance. For standalone Helm ownership only, preview adoption on a cluster you control after inspecting the diff.
+
+```bash
+helm upgrade --install shopsphere helm/shopsphere -n shopsphere --take-ownership --dry-run=server
+```
+
+Only after reviewing the preview, omit the dry-run flag and add --wait --timeout 5m for the initial adoption. Omit --take-ownership on later upgrades. Verify the app after each rollout. Helm uninstall would remove managed resources. If you choose Argo CD instead, skip Helm adoption.
+
+## 3. Jenkins builds and scans
+
+Use a trusted main-only Multibranch Pipeline with Jenkinsfile at the root. Do not give pull requests or forks access to the build agent or its AWS role. Use a dedicated Linux agent labelled shopsphere with Docker, Compose 2.24.4+ for !override, Bash, Git, OpenSSL, AWS CLI, Trivy, sonar-scanner and the validation tools above. Avoid sharing the small K3s node with Jenkins and SonarQube.
+
+Configure Jenkins SonarQube Scanner integration as SonarQube with a token in Jenkins credentials. Configure the SonarQube webhook to the Jenkins URL ending in /sonarqube-webhook/ and verify its delivery. Create project key shopsphere and configure the quality gate. The stage times out if the webhook fails.
+
+The job validates templates and Terraform, scans source with Trivy, checks the SonarQube gate, builds both images, blocks fixable HIGH/CRITICAL image findings and tests a ₹4,798 order through Nginx against an isolated temporary database. Only the temporary Compose project and its test volume are removed. Run bash ops/build.sh to repeat just the Docker test and image scans.
+
+Publishing defaults off. PUBLISH=true on main requires ECR login plus push rights restricted to the two existing Mumbai repositories. Tag names are the first 12 commit characters. Promote only after both pushes succeed. In a reviewed Git change set frontend.image.tag and backend.image.tag to the printed tag in helm/shopsphere/values.yaml. Confirm the repository account matches the build role. The job never writes to the cluster. Renew ecr-secret before pulls if using a temporary token.
+
+## 4. Prometheus and Grafana
+
+Use a separate monitoring namespace. Check available memory and disk first. Choose a compatible kube-prometheus-stack chart version via helm search and set STACK_VERSION. Create grafana-admin privately with keys admin-user and admin-password before installing. Never expose Grafana publicly.
+
+```bash
+kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+kubectl create secret generic grafana-admin -n monitoring --from-literal=admin-user=admin --from-file=admin-password="$HOME/grafana-password"
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm search repo prometheus-community/kube-prometheus-stack --versions | head
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version "${STACK_VERSION:?choose chart version}" -n monitoring -f ops/monitoring/values.yaml --wait --timeout 10m
+kubectl apply -f ops/monitoring/dashboard.yaml
+kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
+```
+
+Use a private password file without a trailing newline. Forward Mac port 3000 over SSH to EC2 localhost:3000. Select ShopSphere · K3s in Grafana. Check Prometheus targets, the prometheus datasource UID and kube-state-metrics if panels are empty. This lab uses ephemeral metrics storage and local alert rules only. Alert delivery and persistent metrics storage are not configured.
+
+## 5. Optional RDS migration
+
+RDS, backups and Secrets Manager can incur charges. The Terraform module provisions a single-AZ PostgreSQL instance in an existing Mumbai VPC. It does not create a VPC or migrate rows. Confirm instance class availability, two private subnet routes in distinct AZs and the dedicated EC2 node security group. Public IP assignment alone does not prove subnet privacy. Store state securely with encryption and locking before using a shared environment.
+
+```bash
+cd infra/rds
+cp -n example.tfvars.sample terraform.tfvars
+# Fill the three existing network IDs locally.
+terraform init
+terraform validate
+terraform plan
+```
+
+Review cost and the plan before any apply. Deletion protection and prevent_destroy are enabled. A future planned teardown requires both protections to be addressed and a unique final snapshot name.
+
+After provisioning, access the managed admin credential privately through Secrets Manager. Create a dedicated login shopapp with privileges on the shop database and its schema. The current API initializes tables at startup. Restore into an empty target as the app owner with pg_restore --no-owner --no-acl --exit-on-error. Test on a separate copy first. Freeze writes before the final dump and compare order counts, totals and sequence values. Use a current AWS RDS CA bundle, verify-full and the actual RDS DNS hostname.
+
+Create the rds-ca ConfigMap in shopsphere with file key global-bundle.pem and a separate rds-app Secret with key DB_PASSWORD. Keep postgres-secret unchanged. Apply these non-secret overrides through your chosen owner only after migration:
+
+```yaml
+externalDatabase:
+  enabled: true
+  host: replace-with-rds-endpoint
+  user: shopapp
+  existingSecret: rds-app
+```
+
+Local PostgreSQL remains running, with its PVC intact. Check connectivity and reads before reopening writes. If validation fails before writes resume, revert the override. Once new writes reach RDS, reconcile them before any cutback.
+
+## 6. Manual GitOps alternative
+
+After merging to main and installing Argo CD separately, review ops/argocd/application.yaml. It targets this cluster and shopsphere. Use a restricted AppProject for shared clusters. Choose this path only when standalone Helm does not own the same objects. Argo CD uses Helm to render the chart. It does not create a Helm release. The existing HPA owns backend replicas.
+
+```bash
+kubectl apply -f ops/argocd/application.yaml
+argocd app diff shopsphere
+```
+
+Inspect the diff before manual sync in the UI. Automatic sync and pruning are off. Confirm readiness and test through Traefik on EC2:
+
+```bash
+kubectl -n shopsphere rollout status deployment/frontend
+kubectl -n shopsphere rollout status deployment/backend
+curl -fsS -H 'Host: shopsphere.test' http://127.0.0.1/api/products
+```
+
+For rollback revert the image tag change in Git and review the next sync. Never run competing Helm upgrades against Argo-managed resources.

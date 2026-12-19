@@ -1,0 +1,3 @@
+vpc_id                 = "vpc-REPLACE"
+private_subnet_ids     = ["subnet-REPLACE-A", "subnet-REPLACE-B"]
+node_security_group_id = "sg-REPLACE"

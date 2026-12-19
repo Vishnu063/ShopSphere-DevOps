@@ -3,3 +3,15 @@
 *.pem
 __pycache__/
 node_modules/
+
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfplan
+*.tfvars.json
+*.auto.tfvars*
+*.dump
+*.kubeconfig
+.scannerwork/
+reports/
+*.local.yaml
