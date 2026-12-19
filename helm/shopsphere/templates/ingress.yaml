@@ -1,12 +1,13 @@
+{{- if .Values.ingress.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: shopsphere-ingress
   namespace: {{ .Release.Namespace }}
 spec:
-  ingressClassName: traefik
+  ingressClassName: {{ .Values.ingress.className | quote }}
   rules:
-    - host: shopsphere.test
+    - host: {{ .Values.ingress.host | quote }}
       http:
         paths:
           - path: /
@@ -15,4 +16,5 @@ spec:
               service:
                 name: frontend
                 port:
-                  number: 80
+                  number: {{ .Values.frontend.port }}
+{{- end }}

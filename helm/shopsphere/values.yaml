@@ -15,7 +15,7 @@ postgres:
   image: postgres:16-alpine
   database: shop
   port: 5432
-  storage: 2Gi
+  # Storage size is managed by the existing PVC outside this chart.
   existingSecret: postgres-secret
   existingClaim: postgres-pvc
 

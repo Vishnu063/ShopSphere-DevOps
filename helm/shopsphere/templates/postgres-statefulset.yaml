@@ -20,14 +20,18 @@ spec:
     spec:
       containers:
         - name: postgres
-          image: postgres:16-alpine
+          image: {{ .Values.postgres.image | quote }}
 
           ports:
-            - containerPort: 5432
+            - containerPort: {{ .Values.postgres.port }}
 
           env:
+            {{- if ne (toString .Values.postgres.port) "5432" }}
+            - name: PGPORT
+              value: {{ .Values.postgres.port | quote }}
+            {{- end }}
             - name: POSTGRES_DB
-              value: shop
+              value: {{ .Values.postgres.database | quote }}
 
             - name: POSTGRES_USER
               value: postgres
@@ -35,7 +39,7 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: postgres-secret
+                  name: {{ .Values.postgres.existingSecret | quote }}
                   key: DB_PASSWORD
 
             - name: PGDATA
@@ -56,7 +60,7 @@ spec:
                 - -U
                 - postgres
                 - -d
-                - shop
+                - {{ .Values.postgres.database | quote }}
             initialDelaySeconds: 10
             periodSeconds: 5
 
@@ -67,4 +71,4 @@ spec:
       volumes:
         - name: postgres-storage
           persistentVolumeClaim:
-            claimName: postgres-pvc
+            claimName: {{ .Values.postgres.existingClaim | quote }}
