@@ -4,7 +4,7 @@ Run commands from the repository root. This branch changes files only. The worki
 
 ## 1. Preview changes
 
-Use a clean checkout. Install Helm 4, Terraform 1.6+ and Python 3 with PyYAML. The script downloads the AWS provider and validates configuration without AWS credentials or applying infrastructure.
+Use a clean checkout. Install Helm 4, Terraform 1.10+ and Python 3 with PyYAML. The script downloads the AWS provider and validates configuration without AWS credentials or applying infrastructure.
 
 ```bash
 bash ops/check.sh
@@ -63,6 +63,18 @@ kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 
 Use a private password file without a trailing newline. Forward Mac port 3000 over SSH to EC2 localhost:3000. Select ShopSphere · K3s in Grafana. Check Prometheus targets, the prometheus datasource UID and kube-state-metrics if panels are empty. This lab uses ephemeral metrics storage and local alert rules only. Alert delivery and persistent metrics storage are not configured.
 
+## Private network and Terraform state
+
+CI validates both Terraform directories with backend access disabled. For live plans, use a separate working directory per root. Network state uses `network/terraform.tfstate` and RDS uses `rds/terraform.tfstate` in the same S3 bucket. Both use native locking. Stop if a checkout already contains local state and review migration before continuing.
+
+Run from the repository root with the lab AWS role. The deployed network should show no changes.
+
+```bash
+terraform -chdir=infra/network init
+terraform -chdir=infra/network plan
+terraform -chdir=infra/network output private_subnet_ids
+```
+
 ## 5. Optional RDS migration
 
 RDS, backups and Secrets Manager can incur charges. The Terraform module provisions a single-AZ PostgreSQL instance in an existing Mumbai VPC. It does not create a VPC or migrate rows. Confirm instance class availability, two private subnet routes in distinct AZs and the dedicated EC2 node security group. Public IP assignment alone does not prove subnet privacy. Store state securely with encryption and locking before using a shared environment.
@@ -70,10 +82,10 @@ RDS, backups and Secrets Manager can incur charges. The Terraform module provisi
 ```bash
 cd infra/rds
 cp -n example.tfvars.sample terraform.tfvars
-# Fill the three existing network IDs locally.
+# Set vpc_id, both subnet IDs from the network output and node_security_group_id locally.
 terraform init
 terraform validate
-terraform plan
+terraform plan -out=tfplan
 ```
 
 Review cost and the plan before any apply. Deletion protection and prevent_destroy are enabled. A future planned teardown requires both protections to be addressed and a unique final snapshot name.
