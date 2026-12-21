@@ -1,0 +1,55 @@
+# Release name "monitoring" in namespace "monitoring".
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: ClusterIP
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+prometheus:
+  prometheusSpec:
+    retention: 12h
+    retentionSize: 512MB
+    scrapeInterval: 30s
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 768Mi
+alertmanager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+additionalPrometheusRulesMap:
+  shopsphere:
+    groups:
+      - name: shopsphere.availability
+        rules:
+          - alert: ShopSphereDeploymentUnavailable
+            expr: 'kube_deployment_status_replicas_available{namespace="shopsphere",deployment=~"frontend|backend"} < 1'
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "ShopSphere deployment has no available replicas"
+          - alert: ShopSpherePostgresUnavailable
+            expr: 'kube_statefulset_status_replicas_ready{namespace="shopsphere",statefulset="postgres"} < 1'
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Local PostgreSQL has no ready replica"

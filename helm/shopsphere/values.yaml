@@ -31,3 +31,12 @@ autoscaling:
   minReplicas: 1
   maxReplicas: 3
   targetCPU: 50
+
+# Switch only after restoring data and verifying the separate application role.
+externalDatabase:
+  enabled: false
+  host: ""
+  user: ""
+  existingSecret: ""
+  caConfigMap: rds-ca
+  port: 5432

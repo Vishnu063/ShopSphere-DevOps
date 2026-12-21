@@ -15,6 +15,8 @@ spec:
 
   template:
     metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/backend-configmap.yaml") . | sha256sum | quote }}
       labels:
         app: backend
 
@@ -22,6 +24,12 @@ spec:
       imagePullSecrets:
         - name: {{ .Values.imagePullSecret }}
 
+      {{- if .Values.externalDatabase.enabled }}
+      volumes:
+        - name: rds-ca
+          configMap:
+            name: {{ .Values.externalDatabase.caConfigMap | quote }}
+      {{- end }}
       containers:
         - name: backend
           image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
@@ -29,6 +37,12 @@ spec:
           ports:
             - containerPort: 8000
 
+          {{- if .Values.externalDatabase.enabled }}
+          volumeMounts:
+            - name: rds-ca
+              mountPath: /etc/rds
+              readOnly: true
+          {{- end }}
           envFrom:
             - configMapRef:
                 name: backend-config
@@ -37,7 +51,11 @@ spec:
             - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.postgres.existingSecret }}
+                  {{- if .Values.externalDatabase.enabled }}
+                  name: {{ required "Set externalDatabase.existingSecret" .Values.externalDatabase.existingSecret | quote }}
+                  {{- else }}
+                  name: {{ .Values.postgres.existingSecret | quote }}
+                  {{- end }}
                   key: DB_PASSWORD
 
           resources:

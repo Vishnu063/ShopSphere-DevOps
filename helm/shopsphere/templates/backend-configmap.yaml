@@ -4,7 +4,15 @@ metadata:
   name: backend-config
   namespace: {{ .Release.Namespace }}
 data:
+  {{- if .Values.externalDatabase.enabled }}
+  PGHOST: {{ required "Set externalDatabase.host" .Values.externalDatabase.host | quote }}
+  PGPORT: {{ .Values.externalDatabase.port | quote }}
+  PGUSER: {{ required "Set externalDatabase.user" .Values.externalDatabase.user | quote }}
+  PGSSLMODE: "verify-full"
+  PGSSLROOTCERT: /etc/rds/global-bundle.pem
+  {{- else }}
   PGHOST: postgres
   PGPORT: {{ .Values.postgres.port | quote }}
-  PGDATABASE: {{ .Values.postgres.database | quote }}
   PGUSER: postgres
+  {{- end }}
+  PGDATABASE: {{ .Values.postgres.database | quote }}

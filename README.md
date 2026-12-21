@@ -14,3 +14,7 @@ The example creates a ₹4798 order. No payment is taken.
 Use `docker compose logs --tail=60` for diagnostics. Stop with `docker compose down`, which retains the named volume. Restart with `sh start.sh`.
 
 This local training build uses a database admin account, has no login and accepts anonymous demo orders. Keep it private. Use a restricted database role, authentication and HTTPS before public deployment.
+
+## Kubernetes and delivery
+
+Start with the [operations guide](ops/README.md). It covers validation, Helm ownership, Jenkins, SonarQube, Trivy, monitoring, optional RDS and manual Argo CD promotion. The existing Compose demo remains independent.

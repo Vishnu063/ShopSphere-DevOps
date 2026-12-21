@@ -1,0 +1,36 @@
+pipeline {
+  agent { label 'shopsphere' }
+  options {
+    skipDefaultCheckout(true)
+    timeout(time: 5, unit: 'MINUTES')
+  }
+  stages {
+    stage('Check out ShopSphere') {
+      steps {
+        checkout scm
+        sh '''
+          set -eu
+          printf 'Agent: %s\nWorkspace: %s\n' "$NODE_NAME" "$WORKSPACE"
+          git log -1 --format='Checked out %h %s'
+          test -f Jenkinsfile
+          test -f helm/shopsphere/Chart.yaml
+          touch .jenkins-agent-check
+          rm .jenkins-agent-check
+        '''
+      }
+    }
+    stage('List build tools') {
+      steps {
+        sh '''
+          for tool in java git docker helm terraform trivy sonar-scanner aws; do
+            if command -v "$tool" >/dev/null; then
+              printf '%s available\n' "$tool"
+            else
+              printf '%s missing\n' "$tool"
+            fi
+          done
+        '''
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shopsphere
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vishnu063/ShopSphere-DevOps.git
+    targetRevision: main
+    path: helm/shopsphere
+    helm:
+      releaseName: shopsphere
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shopsphere
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: backend
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
+      - FailOnSharedResource=true
