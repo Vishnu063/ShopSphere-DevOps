@@ -1,6 +1,6 @@
 # ShopSphere operations
 
-Run commands from the repository root. This branch changes files only. The working environment uses K3s, namespace shopsphere, frontend v2, backend v1 and local PostgreSQL. Keep the demo private. The order API has no user authentication.
+Run commands from the repository root. The lab uses K3s, namespace shopsphere and local PostgreSQL. Check helm/shopsphere/values.yaml for the intended image tags. Keep the demo private. The order API has no user authentication.
 
 ## 1. Preview changes
 
@@ -61,7 +61,20 @@ kubectl apply -f ops/monitoring/dashboard.yaml
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 ```
 
-Use a private password file without a trailing newline. Forward Mac port 3000 over SSH to EC2 localhost:3000. Select ShopSphere · K3s in Grafana. Check Prometheus targets, the prometheus datasource UID and kube-state-metrics if panels are empty. This lab uses ephemeral metrics storage and local alert rules only. Alert delivery and persistent metrics storage are not configured.
+Use a private password file without a trailing newline. Forward Mac port 3000 over SSH to EC2 localhost:3000. Select ShopSphere · K3s in Grafana. Check Prometheus targets, the prometheus datasource UID and kube-state-metrics if panels are empty. Metric storage is ephemeral. The base values disable notification delivery. On an existing Slack installation, always include the overlay below when upgrading.
+
+### Slack and node capacity alerts
+
+The overlay routes only ShopSphere alerts to Slack. It requires the existing monitoring/alertmanager-slack Secret with a webhook-url key. Keep the URL out of Git. Check the installed chart version before upgrading. The lab uses 96.9.1.
+
+```bash
+kubectl -n monitoring describe secret alertmanager-slack
+helm list -n monitoring
+helm upgrade monitoring prometheus-community/kube-prometheus-stack -n monitoring --version 96.9.1 --reuse-values -f ops/monitoring/values.yaml -f ops/monitoring/slack.yaml --wait --timeout 5m
+kubectl get prometheusrules -n monitoring | grep shopsphere
+```
+
+Check the root disk and available memory expressions from slack.yaml in Grafana Explore without their final threshold comparisons. Each should return a ratio for the node. An empty result means missing metrics. Both warnings require five continuous minutes below the threshold. Confirm the original availability rules are still loaded. To roll back the monitoring release, inspect `helm history monitoring -n monitoring` and select the previous known-good revision for `helm rollback monitoring REVISION -n monitoring --wait`.
 
 ## Private network and Terraform state
 
@@ -104,7 +117,7 @@ externalDatabase:
 
 Local PostgreSQL remains running, with its PVC intact. Check connectivity and reads before reopening writes. If validation fails before writes resume, revert the override. Once new writes reach RDS, reconcile them before any cutback.
 
-## 6. Manual GitOps alternative
+## 6. Manual GitOps deployment
 
 After merging to main and installing Argo CD separately, review ops/argocd/application.yaml. It targets this cluster and shopsphere. Use a restricted AppProject for shared clusters. Choose this path only when standalone Helm does not own the same objects. Argo CD uses Helm to render the chart. It does not create a Helm release. The existing HPA owns backend replicas.
 
@@ -122,3 +135,84 @@ curl -fsS -H 'Host: shopsphere.test' http://127.0.0.1/api/products
 ```
 
 For rollback revert the image tag change in Git and review the next sync. Never run competing Helm upgrades against Argo-managed resources.
+
+### Roll back a release
+
+From a clean branch based on current main, inspect the promotion commit with `git show COMMIT -- helm/shopsphere/values.yaml`. Confirm the previous tags still exist in ECR. Restore only those two image tags in a new PR. Keep unrelated configuration changes. After merging, refresh Argo CD and confirm the diff before syncing with prune, force and replace disabled. Leave the database and PVC intact. If a release changed the database schema, verify backward compatibility before rolling back.
+
+```bash
+kubectl -n shopsphere rollout status deploy/frontend --timeout=180s
+kubectl -n shopsphere rollout status deploy/backend --timeout=180s
+kubectl -n shopsphere get deploy -o custom-columns='NAME:.metadata.name,IMAGE:.spec.template.spec.containers[*].image'
+curl -fsS -H 'Host: shopsphere.test' http://127.0.0.1/api/health | jq -e '.database=="connected"'
+kubectl -n shopsphere exec postgres-0 -- psql -U postgres -d shop -c 'SELECT count(*), sum(total) FROM orders'
+```
+
+Compare totals to the pre-release baseline, accounting for new orders. A Git revert cannot undo database writes.
+
+## 7. Host automation
+
+The lab's Ubuntu host refreshes the existing ECR pull Secret at boot and every six hours. Keep the EC2 role and kubeconfig on the host. To reproduce the timer on another lab host, first verify the AWS account and Kubernetes context. Copy a reviewed script so switching Git branches cannot change the service.
+
+```bash
+aws sts get-caller-identity
+kubectl config current-context
+kubectl auth can-i patch secret/ecr-secret -n shopsphere
+install -Dm700 ops/preview.sh "$HOME/.local/bin/shopsphere-ecr-refresh.sh"
+```
+
+Use the following units on the lab host. The copied script also accepts the earlier --refresh-ecr flag, which runs a Helm diff and requires a checkout. Switch the service argument to --refresh-only when installing the updated copy.
+
+`/etc/systemd/system/ecr-refresh.service`
+
+```ini
+[Unit]
+Description=ShopSphere ECR refresh
+After=network-online.target k3s.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Environment=HOME=/home/ubuntu
+Environment=KUBECONFIG=/home/ubuntu/.kube/config
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/bash /home/ubuntu/.local/bin/shopsphere-ecr-refresh.sh --refresh-only
+Restart=on-failure
+RestartSec=120
+TimeoutStartSec=90
+```
+
+`/etc/systemd/system/ecr-refresh.timer`
+
+```ini
+[Unit]
+Description=Refresh ShopSphere ECR credentials
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+Unit=ecr-refresh.service
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl start ecr-refresh.service
+sudo systemctl enable --now ecr-refresh.timer
+systemctl list-timers ecr-refresh.timer
+sudo journalctl -u ecr-refresh.service -n 10 --no-pager
+```
+
+After a reboot, check the CI dependencies before a build.
+
+```bash
+docker inspect -f '{{.Name}} {{.State.Status}} restart={{.HostConfig.RestartPolicy.Name}}' sonarqube jenkins shopsphere-agent-ci
+free -h
+df -h /
+curl -fsS http://127.0.0.1:9000/api/system/status
+```
+
+If SonarQube is stopped, inspect its logs and memory headroom before starting it. Wait for UP before running Jenkins. Keep all dashboards behind SSH tunnels.
