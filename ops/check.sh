@@ -12,6 +12,8 @@ if render --set externalDatabase.enabled=true >/dev/null 2>&1; then
   echo "Missing RDS details were accepted"; exit 1
 fi
 python3 ops/validate.py "$tmp"
-terraform -chdir=infra/rds fmt -check -diff
-terraform -chdir=infra/rds init -backend=false -input=false
-terraform -chdir=infra/rds validate
+for dir in infra/network infra/rds; do
+  terraform -chdir="$dir" fmt -check -diff
+  terraform -chdir="$dir" init -backend=false -input=false
+  terraform -chdir="$dir" validate
+done
