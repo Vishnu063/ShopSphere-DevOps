@@ -8,6 +8,8 @@ node_modules/
 *.tfstate*
 *.tfvars
 *.tfplan
+tfplan
+tfplan.*
 *.tfvars.json
 *.auto.tfvars*
 *.dump
