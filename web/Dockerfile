@@ -11,3 +11,4 @@ RUN apk add --no-cache \
 COPY default.conf /etc/nginx/conf.d/default.conf
 COPY index.html /usr/share/nginx/html/
 COPY --from=build /app/app.js /usr/share/nginx/html/
+COPY assets/ /usr/share/nginx/html/assets/
