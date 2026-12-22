@@ -40,11 +40,49 @@ Only after reviewing the preview, omit the dry-run flag and add --wait --timeout
 
 Use a trusted main-only Multibranch Pipeline with Jenkinsfile at the root. Do not give pull requests or forks access to the build agent or its AWS role. Use a dedicated Linux agent labelled shopsphere with Docker, Compose 2.24.4+ for !override, Bash, Git, OpenSSL, AWS CLI, Trivy, sonar-scanner and the validation tools above. Avoid sharing the small K3s node with Jenkins and SonarQube.
 
-Configure Jenkins SonarQube Scanner integration as SonarQube with a token in Jenkins credentials. Configure the SonarQube webhook to the Jenkins URL ending in /sonarqube-webhook/ and verify its delivery. Create project key shopsphere and configure the quality gate. The stage times out if the webhook fails.
 
 The job validates templates and Terraform, scans source with Trivy, checks the SonarQube gate, builds both images, blocks fixable HIGH/CRITICAL image findings and tests a ₹4,798 order through Nginx against an isolated temporary database. Only the temporary Compose project and its test volume are removed. Run bash ops/build.sh to repeat just the Docker test and image scans.
 
 Publishing defaults off. PUBLISH=true on main requires ECR login plus push rights restricted to the two existing Mumbai repositories. Tag names are the first 12 commit characters. Promote only after both pushes succeed. In a reviewed Git change set frontend.image.tag and backend.image.tag to the printed tag in helm/shopsphere/values.yaml. Confirm the repository account matches the build role. The job never writes to the cluster. Renew ecr-secret before pulls if using a temporary token.
+
+### SonarQube callback to Jenkins
+
+The Jenkins scanner uses the **SonarQube** server entry at `http://sonarqube:9000` on `jenkins-ci`. Keep the analysis token in Jenkins credentials and use project key `shopsphere`. The return webhook uses a separate internal Docker network because the Jenkins address on `jenkins-ci` can change after a restart.
+
+| Setting | Lab value |
+| --- | --- |
+| Docker network | `webhook-net` (internal) |
+| Jenkins | `192.168.247.10` |
+| SonarQube | `192.168.247.11` |
+| SonarQube allowed address | `192.168.247.10` |
+| Jenkins webhook URL | `http://192.168.247.10:8080/sonarqube-webhook/` |
+
+**On the EC2 Docker host**, check the existing network first. Keep both containers attached to `jenkins-ci`. If the static addresses already match, skip the setup commands.
+
+```bash
+docker network inspect webhook-net --format '{{.Internal}} {{json .IPAM.Config}} {{range .Containers}}{{println .Name .IPv4Address}}{{end}}'
+```
+
+For a fresh setup, check that the subnet is unused by Docker, the host and any connected networks. Reserve the upper half for dynamic assignments. If recreating a container, rerun only its missing connection command.
+
+```bash
+docker network create --internal --subnet=192.168.247.0/24 --ip-range=192.168.247.128/25 webhook-net
+docker network connect --ip 192.168.247.10 webhook-net jenkins
+docker network connect --ip 192.168.247.11 webhook-net sonarqube
+```
+
+**In SonarQube**, open Administration → Configuration → General Settings → Security → Webhooks. Keep local webhook validation enabled. Add the single Jenkins address above to Allowed addresses. Remove an old Jenkins entry only if no other webhook needs it. Under Administration → Configuration → Webhooks, edit the existing global Jenkins webhook. Use the URL above including the trailing slash. Avoid creating a duplicate project webhook. These settings live in SonarQube and must be applied separately from Git.
+
+**Verify delivery**
+
+1. From EC2, check the route from the SonarQube network namespace. HTTP 200 confirms login-page connectivity only.
+2. Run the Jenkins main build with `PUBLISH=false`. The Jenkinsfile waits up to ten minutes for the quality gate.
+3. Open the Jenkins webhook's recent deliveries in SonarQube. Match the task ID and revision to that build and check for HTTP 200. Check the gate result and final build status separately.
+4. If delivery reports an invalid private address, compare the configured URL, allowed address and live network assignments. If the connection is refused, check Jenkins readiness and port 8080.
+
+```bash
+docker run --rm --network container:sonarqube curlimages/curl -sS --max-time 10 -o /dev/null -w '%{http_code}\n' http://192.168.247.10:8080/login
+```
 
 ## 4. Prometheus and Grafana
 
