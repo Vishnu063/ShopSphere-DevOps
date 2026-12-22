@@ -39,7 +39,7 @@ function ProductCard({product, onAdd, disabled}) {
   </article>
 }
 
-function Shop() {
+export function Shop() {
   const [products, setProducts] = useState([])
   const [catalogState, setCatalogState] = useState('loading')
   const [category, setCategory] = useState(categories[0])
@@ -151,7 +151,7 @@ function Shop() {
           <label className="search"><span>Search products</span><input type="search" placeholder="Search audio…" value={query} onChange={e => setQuery(e.target.value)}/></label>
         </div>
         <div className="filter-row">
-          <div className="filters" aria-label="Filter products">
+          <div className="filters" role="group" aria-label="Filter products">
             {categories.map(value => <button type="button" key={value} className={category === value ? 'filter active' : 'filter'}
               aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>)}
           </div>
@@ -176,9 +176,9 @@ function Shop() {
             {cart.map(({product, quantity}) => <div className="bag-item" key={product.id}>
               {details[product.id] && <img src={'/assets/' + details[product.id].image + '.webp'} alt="" width="70" height="76" loading="lazy"/>}
               <div className="line-info"><h3>{product.name}</h3><p>{money(product.price)} each</p></div>
-              <div className="quantity">
+              <div className="quantity" role="group" aria-label={'Quantity for ' + product.name}>
                 <button type="button" aria-label={'Remove one ' + product.name} disabled={busy} onClick={() => removeOne(product.id)}>−</button>
-                <span aria-label="Quantity">{quantity}</span>
+                <span>{quantity}</span>
                 <button type="button" aria-label={'Add one ' + product.name} disabled={busy || count >= cartLimit} onClick={() => addProduct(product)}>+</button>
               </div>
               <strong className="line-total">{money(product.price * quantity)}</strong>
@@ -200,4 +200,5 @@ function Shop() {
   </>
 }
 
-createRoot(document.getElementById('root')).render(<Shop/>)
+const container = document.getElementById('root')
+if (container) createRoot(container).render(<Shop/>)
