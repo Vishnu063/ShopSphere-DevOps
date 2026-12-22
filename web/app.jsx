@@ -60,7 +60,7 @@ export function Shop() {
       setCatalogState('error')
     }
   }
-  useEffect(() => { loadCatalog() }, [])
+  useEffect(() => { void loadCatalog() }, [])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(''), 3000)
@@ -151,7 +151,7 @@ export function Shop() {
           <label className="search"><span>Search products</span><input type="search" placeholder="Search audio…" value={query} onChange={e => setQuery(e.target.value)}/></label>
         </div>
         <div className="filter-row">
-          <div className="filters" role="group" aria-label="Filter products">
+          <div className="filters" aria-label="Filter products">
             {categories.map(value => <button type="button" key={value} className={category === value ? 'filter active' : 'filter'}
               aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>)}
           </div>
@@ -159,7 +159,7 @@ export function Shop() {
         </div>
         <p className={notice ? 'bag-toast' : 'visually-hidden'} role="status">{notice}</p>
         {catalogState === 'loading' && <p className="empty-state" role="status">Loading the collection…</p>}
-        {catalogState === 'error' && <div className="empty-state" role="alert">The catalog is unavailable. <button type="button" onClick={loadCatalog} className="button">Try again</button></div>}
+        {catalogState === 'error' && <div className="empty-state" role="alert">The catalog is unavailable. <button type="button" onClick={() => { void loadCatalog() }} className="button">Try again</button></div>}
         {catalogState === 'ready' && (visible.length
           ? <div className="product-grid">{visible.map(product => <ProductCard key={product.id} product={product} onAdd={addProduct} disabled={busy || count >= cartLimit}/>)}</div>
           : <p className="empty-state">No matching products. Try another search or category.</p>)}
@@ -176,9 +176,9 @@ export function Shop() {
             {cart.map(({product, quantity}) => <div className="bag-item" key={product.id}>
               {details[product.id] && <img src={'/assets/' + details[product.id].image + '.webp'} alt="" width="70" height="76" loading="lazy"/>}
               <div className="line-info"><h3>{product.name}</h3><p>{money(product.price)} each</p></div>
-              <div className="quantity" role="group" aria-label={'Quantity for ' + product.name}>
+              <div className="quantity">
                 <button type="button" aria-label={'Remove one ' + product.name} disabled={busy} onClick={() => removeOne(product.id)}>−</button>
-                <span>{quantity}</span>
+                <span aria-label="Quantity">{quantity}</span>
                 <button type="button" aria-label={'Add one ' + product.name} disabled={busy || count >= cartLimit} onClick={() => addProduct(product)}>+</button>
               </div>
               <strong className="line-total">{money(product.price * quantity)}</strong>
@@ -188,7 +188,7 @@ export function Shop() {
             <h3>Order summary</h3>
             <div className="total-row"><span>Subtotal</span><span>{money(total)}</span></div>
             <div className="total-row final-total"><strong>Total</strong><strong>{money(total)}</strong></div>
-            <button type="button" className="button checkout-button" onClick={checkout} disabled={busy || !count}>{busy ? 'Saving your order…' : 'Place demo order'} <span aria-hidden="true">→</span></button>
+            <button type="button" className="button checkout-button" onClick={() => { void checkout() }} disabled={busy || !count}>{busy ? 'Saving your order…' : 'Place demo order'} <span aria-hidden="true">→</span></button>
             <p className="demo-note">Demo checkout. No payment or delivery details required.</p>
             {count >= cartLimit && <p className="demo-note" role="status">Maximum 20 items per order.</p>}
             <p className={orderNotice.startsWith('Demo order') ? 'order-status success' : 'order-status'} role="status">{orderNotice}</p>
