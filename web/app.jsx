@@ -39,7 +39,7 @@ function ProductCard({product, onAdd, disabled}) {
   </article>
 }
 
-function Shop() {
+export function Shop() {
   const [products, setProducts] = useState([])
   const [catalogState, setCatalogState] = useState('loading')
   const [category, setCategory] = useState(categories[0])
@@ -60,7 +60,7 @@ function Shop() {
       setCatalogState('error')
     }
   }
-  useEffect(() => { loadCatalog() }, [])
+  useEffect(() => { void loadCatalog() }, [])
   useEffect(() => {
     if (!notice) return
     const timer = setTimeout(() => setNotice(''), 3000)
@@ -159,7 +159,7 @@ function Shop() {
         </div>
         <p className={notice ? 'bag-toast' : 'visually-hidden'} role="status">{notice}</p>
         {catalogState === 'loading' && <p className="empty-state" role="status">Loading the collection…</p>}
-        {catalogState === 'error' && <div className="empty-state" role="alert">The catalog is unavailable. <button type="button" onClick={loadCatalog} className="button">Try again</button></div>}
+        {catalogState === 'error' && <div className="empty-state" role="alert">The catalog is unavailable. <button type="button" onClick={() => { void loadCatalog() }} className="button">Try again</button></div>}
         {catalogState === 'ready' && (visible.length
           ? <div className="product-grid">{visible.map(product => <ProductCard key={product.id} product={product} onAdd={addProduct} disabled={busy || count >= cartLimit}/>)}</div>
           : <p className="empty-state">No matching products. Try another search or category.</p>)}
@@ -188,7 +188,7 @@ function Shop() {
             <h3>Order summary</h3>
             <div className="total-row"><span>Subtotal</span><span>{money(total)}</span></div>
             <div className="total-row final-total"><strong>Total</strong><strong>{money(total)}</strong></div>
-            <button type="button" className="button checkout-button" onClick={checkout} disabled={busy || !count}>{busy ? 'Saving your order…' : 'Place demo order'} <span aria-hidden="true">→</span></button>
+            <button type="button" className="button checkout-button" onClick={() => { void checkout() }} disabled={busy || !count}>{busy ? 'Saving your order…' : 'Place demo order'} <span aria-hidden="true">→</span></button>
             <p className="demo-note">Demo checkout. No payment or delivery details required.</p>
             {count >= cartLimit && <p className="demo-note" role="status">Maximum 20 items per order.</p>}
             <p className={orderNotice.startsWith('Demo order') ? 'order-status success' : 'order-status'} role="status">{orderNotice}</p>
@@ -200,4 +200,5 @@ function Shop() {
   </>
 }
 
-createRoot(document.getElementById('root')).render(<Shop/>)
+const container = document.getElementById('root')
+if (container) createRoot(container).render(<Shop/>)

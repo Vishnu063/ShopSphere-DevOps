@@ -23,6 +23,12 @@ pipeline {
         sh 'trivy fs --scanners secret,vuln --severity HIGH,CRITICAL --exit-code 1 .'
       }
     }
+    stage('Frontend tests and coverage') {
+      steps {
+        sh 'bash ops/test-frontend.sh'
+        archiveArtifacts artifacts: 'reports/frontend/lcov.info', fingerprint: true
+      }
+    }
     stage('SonarQube') {
       steps {
         withSonarQubeEnv('SonarQube') { sh 'sonar-scanner' }
