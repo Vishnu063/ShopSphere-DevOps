@@ -44,6 +44,7 @@ export function Shop() {
   const [catalogState, setCatalogState] = useState('loading')
   const [category, setCategory] = useState(categories[0])
   const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('featured')
   const [cart, setCart] = useState([])
   const [notice, setNotice] = useState('')
   const [orderNotice, setOrderNotice] = useState('')
@@ -74,6 +75,15 @@ export function Shop() {
     const matchesQuery = product.name.toLowerCase().includes(query.trim().toLowerCase())
     return matchesCategory && matchesQuery
   })
+
+  if (sort === 'price-low') visible.sort((a, b) => a.price - b.price)
+  if (sort === 'price-high') visible.sort((a, b) => b.price - a.price)
+
+  function resetFilters() {
+    setCategory(categories[0])
+    setQuery('')
+    setSort('featured')
+  }
 
   function addProduct(product) {
     if (busy || count >= cartLimit) return
@@ -135,10 +145,10 @@ export function Shop() {
     <main id="top" className="shell">
       <section className="hero" aria-labelledby="hero-heading">
         <div className="hero-copy">
-          <p className="eyebrow hero-label"><span aria-hidden="true"/> The audio collection</p>
-          <h1 id="hero-heading">Find your<br/><em>frequency.</em></h1>
-          <p>Discover audio for every part of your day — from moments of focus to music on the move.</p>
-          <a className="button hero-button" href="#collection">Explore the collection <span aria-hidden="true">→</span></a>
+          <p className="eyebrow hero-label"><span aria-hidden="true"/> The ShopSphere audio collection</p>
+          <h1 id="hero-heading">Life sounds<br/>better <em>here.</em></h1>
+          <p>Your soundtrack starts here. Explore headphones, speakers and earbuds for every way you listen.</p>
+          <a className="button hero-button" href="#collection">Shop the collection <span aria-hidden="true">→</span></a>
         </div>
         <div className="hero-art">
           <img src="/assets/audio-collection.webp" alt="Black headphones, a compact speaker and cream wireless earbuds" width="1200" height="800" fetchPriority="high"/>
@@ -147,27 +157,34 @@ export function Shop() {
 
       <section id="collection" className="collection" aria-labelledby="collection-heading">
         <div className="section-heading">
-          <div><p className="eyebrow">Shop audio</p><h2 id="collection-heading">Make it sound like you.</h2></div>
-          <label className="search"><span>Search products</span><input type="search" placeholder="Search audio…" value={query} onChange={e => setQuery(e.target.value)}/></label>
+          <div><h2 id="collection-heading">Find your sound.</h2></div>
+          <div className="catalog-controls">
+            <label className="search"><span>Search products</span><input type="search" placeholder="Search audio…" value={query} onChange={e => setQuery(e.target.value)}/></label>
+            <label className="sort"><span>Sort by</span><select value={sort} onChange={e => setSort(e.target.value)}>
+              <option value="featured">Featured</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+            </select></label>
+          </div>
         </div>
         <div className="filter-row">
           <div className="filters" aria-label="Filter products">
             {categories.map(value => <button type="button" key={value} className={category === value ? 'filter active' : 'filter'}
               aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>)}
           </div>
-          {catalogState === 'ready' && <span className="result-count">{visible.length} {visible.length === 1 ? 'product' : 'products'}</span>}
+          {catalogState === 'ready' && <span className="result-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'product' : 'products'}</span>}
         </div>
         <p className={notice ? 'bag-toast' : 'visually-hidden'} role="status">{notice}</p>
         {catalogState === 'loading' && <p className="empty-state" role="status">Loading the collection…</p>}
         {catalogState === 'error' && <div className="empty-state" role="alert">The catalog is unavailable. <button type="button" onClick={() => { void loadCatalog() }} className="button">Try again</button></div>}
         {catalogState === 'ready' && (visible.length
           ? <div className="product-grid">{visible.map(product => <ProductCard key={product.id} product={product} onAdd={addProduct} disabled={busy || count >= cartLimit}/>)}</div>
-          : <p className="empty-state">No matching products. Try another search or category.</p>)}
+          : <div className="empty-state"><p>No matching products. Try another search or category.</p><button className="button" type="button" onClick={resetFilters}>Clear filters</button></div>)}
       </section>
 
       <section id="shopping-bag" className="bag-section" aria-labelledby="bag-heading">
         <div className="bag-heading">
-          <div><p className="eyebrow">Your selection</p><h2 id="bag-heading">Shopping bag</h2></div>
+          <div><h2 id="bag-heading">Your shopping bag.</h2><p className="section-subtitle">Review your selection before placing a demo order.</p></div>
           <span className="result-count">{count} {count === 1 ? 'item' : 'items'}</span>
         </div>
         <div className="bag-layout">
