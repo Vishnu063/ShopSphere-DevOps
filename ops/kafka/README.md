@@ -2,7 +2,7 @@
 
 Independent opt-in Argo CD application for one Apache Kafka KRaft broker, read-only Kafbat UI, Kafka Exporter, a ServiceMonitor, Grafana dashboard and alerts. All services are ClusterIP; only reach UI through SSH port forwarding. The broker accepts plaintext connections from the lab namespace and ShopSphere backend pods; this is a private learning environment, not an authenticated or highly available production cluster.
 
-Kafka does not create AWS resources and is free to self-host. It uses the existing K3s local-path storage class. The initial requested resources total 800 MiB RAM and 250m CPU; combined limits are 1,792 MiB and 1,100m CPU. Check actual capacity before syncing. The 2 GiB PVC stays after StatefulSet deletion; the log retention settings are per partition, not a hard disk cap. Do not run heavy Jenkins builds during initial startup on this small node.
+Kafka does not create AWS resources and is free to self-host. It uses the existing K3s local-path storage class. By default the UI is scaled to zero. The active broker and exporter request 544 MiB RAM and 175m CPU; combined limits are 1,152 MiB RAM and 750m CPU. Enabling UI adds 256 MiB requested and 640 MiB limited memory. Check actual capacity before syncing. The 2 GiB PVC stays after StatefulSet deletion; the log retention settings are per partition, not a hard disk cap. Do not run heavy Jenkins builds during initial startup on this small node.
 
 ## Deploy after review
 
@@ -18,7 +18,7 @@ kubectl config current-context
 python3 ops/kafka/validate.py
 ```
 
-Allow at least roughly 2.5 GiB of available host RAM during lab startup. If the node is already CPU-saturated or below that headroom, defer sync or review a reduced profile (e.g. Kafka UI replicas zero until needed). This is a conservative operational guideline, not a vendor minimum.
+For the reduced, broker-and-exporter-only lab, check that at least roughly 1.5 GiB of host RAM is available, that CPU is not saturated, and that Jenkins is idle. Monitor memory after syncing and stop if memory becomes pressured. Allow roughly 2.5 GiB of available host RAM before enabling UI. These are conservative operational guidelines, not vendor minimums.
 
 Scan the pinned third-party images before syncing; investigate any blocked fixable HIGH/CRITICAL findings rather than weakening the scan:
 
@@ -39,7 +39,6 @@ In Argo CD select **shopsphere-kafka**, review the resources and sync manually. 
 
 ```bash
 kubectl -n shopsphere-kafka rollout status statefulset/kafka --timeout=5m
-kubectl -n shopsphere-kafka rollout status deployment/kafka-ui --timeout=5m
 kubectl -n shopsphere-kafka rollout status deployment/kafka-exporter --timeout=5m
 kubectl -n shopsphere-kafka get pods,svc,pvc
 kubectl get servicemonitor,prometheusrule -n monitoring | grep shopsphere-kafka
@@ -60,7 +59,7 @@ The website still writes orders directly to PostgreSQL. This first infrastructur
 
 ## Observe
 
-On EC2 start a private forward:
+Kafka UI starts disabled (zero replicas) to conserve RAM. When there is enough capacity, make a reviewed Git change to its Deployment replica count of one and sync Argo CD. After the UI pod is ready, start a private forward on EC2:
 
 ```bash
 kubectl -n shopsphere-kafka port-forward svc/kafka-ui 8083:8080
