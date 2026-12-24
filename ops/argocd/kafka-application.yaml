@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: shopsphere-kafka
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vishnu063/ShopSphere-DevOps.git
+    targetRevision: main
+    path: ops/kafka
+    directory:
+      include: stack.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shopsphere-kafka
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - FailOnSharedResource=true
