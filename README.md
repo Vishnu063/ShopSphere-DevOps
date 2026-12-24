@@ -2,6 +2,22 @@
 
 A private three-tier demo shop on single-node K3s. Jenkins tests and publishes containers. A reviewed Git change selects the release, and Argo CD syncs it manually. The lab uses local PostgreSQL with a persistent volume. The optional RDS configuration is separate.
 
+## Working deployment
+
+![ShopSphere live storefront, captured after the Kubernetes rollout on 24 December 2026](docs/evidence/shopsphere-live.webp)
+
+| Verified milestone | Result |
+|---|---|
+| Jenkins CI/CD + SonarQube | Successful build; Quality Gate OK |
+| Frontend tests | 7 passed; 100% line coverage for the frontend app |
+| Image delivery | Both ECR images published and promoted |
+| Argo CD + Kubernetes | Synced and Healthy; frontend 2/2, backend 1/1 ready |
+| Kafka lab | Broker and exporter running; Grafana reported 1 broker and 1 topic partition |
+
+[View deployment evidence, selected Jenkins console output and real troubleshooting notes →](docs/evidence/README.md)
+
+The screenshot and results are point-in-time evidence from a private EC2 lab (24 December 2026), not a public live endpoint or production SLA.
+
 ## Architecture
 
 ```mermaid

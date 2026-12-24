@@ -1,0 +1,44 @@
+ShopSphere Jenkins pipeline — selected console excerpts, 24 December 2026 (UTC)
+Source: console output provided by the lab owner. Lines selected to document the release.
+ANSI formatting removed; registry account IDs, internal hostnames and credentials omitted.
+
+=== Git checkout ===
+Checking out Revision b76dcc5966990cb120e43e6ef6e8103d505dcf9b (main)
+Commit message: "Merge pull request #8 from Vishnu063/design/shopsphere-premium-refresh"
+
+=== Helm and Terraform validation ===
+1 chart(s) linted, 0 chart(s) failed
+Chart, RDS override, dashboard, Slack routing and manual sync checks passed
+Success! The configuration is valid.
+Success! The configuration is valid.
+
+=== Frontend tests ===
+Test Files  1 passed (1)
+Tests  7 passed (7)
+All files |   95.14 |    93.05 |     100 |     100 |
+app.jsx  |   95.14 |    93.05 |     100 |     100 | 89-91,102,109,221
+Frontend coverage report: reports/frontend/lcov.info
+
+=== SonarQube ===
+07:21:15.934 INFO  EXECUTION SUCCESS
+SonarQube task '0d0e00da-b79d-407d-ae47-ebe2d9c1b454' completed. Quality gate is 'OK'
+
+=== Image build and smoke-test ===
+Container ssci151992-db-1 Healthy
+Container ssci151992-api-1 Healthy
+Container ssci151992-web-1 Healthy
+Container ssci151992-db-1 Healthy
+Container ssci151992-api-1 Healthy
+
+=== ECR publication ===
+Login Succeeded
+b76dcc596699: digest: sha256:ec66ce7481f1e42323e4a2842f826587d633a8433fcf498fe0f40637e550103e size: 856
+b76dcc596699: digest: sha256:91c6df1977222063be928d9ce77ee6fb16de0e7334646687f2ed777f1e06dea7 size: 856
+Published both images. Promote tag b76dcc596699 via a reviewed values change.
+Finished: SUCCESS
+
+=== Trivy report excerpts ===
++ trivy fs --scanners secret,vuln --severity HIGH,CRITICAL --exit-code 1 .
+│ tests/frontend/package-lock.json │ npm  │    -    │        0        │
+│ shopsphere-backend:b76dcc596699 (debian 13.8)                                    │   debian   │        0        │    -    │
+│ shopsphere-frontend:b76dcc596699 (alpine 3.24.4) │ alpine │        0        │    -    │
