@@ -194,7 +194,7 @@ metadata:
   name: kafka-ui
   namespace: shopsphere-kafka
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: kafka-ui
