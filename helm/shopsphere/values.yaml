@@ -2,13 +2,13 @@ frontend:
   replicas: 2
   image:
     repository: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-frontend
-    tag: 3bd6bdf1383f
+    tag: b76dcc596699
   port: 80
 
 backend:
   image:
     repository: 875068569114.dkr.ecr.ap-south-1.amazonaws.com/shopsphere-backend
-    tag: 3bd6bdf1383f
+    tag: b76dcc596699
   port: 8000
 
 postgres:
