@@ -47,6 +47,21 @@ describe('ShopSphere storefront', () => {
     expect(screen.getAllByRole('article')).toHaveLength(1)
     fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'unavailable product'}})
     expect(screen.getByText('No matching products. Try another search or category.')).toBeTruthy()
+    click('Clear filters')
+    expect(screen.getAllByRole('article')).toHaveLength(4)
+    expect(screen.getByRole('searchbox').value).toBe('')
+  })
+
+  it('sorts by price and restores featured order', async () => {
+    await catalog()
+    const sort = screen.getByRole('combobox', {name: 'Sort by'})
+    const names = () => screen.getAllByRole('article').map(card => within(card).getByRole('heading').textContent)
+    fireEvent.change(sort, {target: {value: 'price-low'}})
+    expect(names()).toEqual(['Sample audio', 'Pocket speaker', 'Wireless earbuds', 'Studio headphones'])
+    fireEvent.change(sort, {target: {value: 'price-high'}})
+    expect(names()).toEqual(['Studio headphones', 'Wireless earbuds', 'Pocket speaker', 'Sample audio'])
+    fireEvent.change(sort, {target: {value: 'featured'}})
+    expect(names()).toEqual(products.map(product => product.name))
   })
 
   it('shows loading and retries a failed catalog request', async () => {
