@@ -12,6 +12,7 @@ if render --set externalDatabase.enabled=true >/dev/null 2>&1; then
   echo "Missing RDS details were accepted"; exit 1
 fi
 python3 ops/validate.py "$tmp"
+python3 ops/kafka/validate.py
 for dir in infra/network infra/rds; do
   terraform -chdir="$dir" fmt -check -diff
   terraform -chdir="$dir" init -backend=false -input=false
