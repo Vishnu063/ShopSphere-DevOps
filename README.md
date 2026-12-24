@@ -36,6 +36,10 @@ flowchart TD
 
 Use the [monitoring configuration](ops/monitoring) for the dashboard and optional Slack alerts. The [RDS module](infra/rds) provisions billable resources only when applied. A migration requires separate data verification and a planned cutover.
 
+## Optional Kafka lab
+
+Deploy a separate, private single-broker KRaft Kafka application with a read-only UI, exporter, and Grafana metrics. See [Kafka operations and practice](ops/kafka/README.md) for capacity checks, image scans, manual Argo CD sync and synthetic order events. Checkout remains independent of Kafka until a later transactional outbox integration.
+
 ## Run locally with Docker Compose
 
 Run `sh start.sh` from this directory on Ubuntu with Docker Engine, Docker Compose v2, curl and OpenSSL. Keep the generated .env private and retain it with the database volume.
